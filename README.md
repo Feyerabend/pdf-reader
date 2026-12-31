@@ -2,7 +2,7 @@
 
 A small PDF reader in C11 for macOS, Windows, Linux and web browsers. The PDF code in `core/` is written from scratch and needs only the C standard library. [SDL3](https://libsdl.org) provides the window and input.
 
-There are no ready-made programs here, so build it yourself as below. macOS and the web version are tested. **Windows compiles but has never been run, and Linux has not been tried**, so please report any errors.
+The [releases](https://github.com/Feyerabend/pdf-reader/releases) have a zip for Windows and a single file for web browsers. For macOS and Linux, build it yourself as below. macOS and the web version are tested. **Windows compiles but has never been run, and Linux has not been tried**, so please report any errors.
 
 ## Build
 
