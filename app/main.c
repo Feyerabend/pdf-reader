@@ -864,7 +864,15 @@ SDL_AppResult SDL_AppInit(void **state, int argc, char **argv) {
     SDL_SetAppMetadata("PDF Reader", "0.1", "pdf-reader");
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     if (!SDL_Init(SDL_INIT_VIDEO)) { SDL_Log("SDL: %s", SDL_GetError()); return SDL_APP_FAILURE; }
-    if (!SDL_CreateWindowAndRenderer("PDF Reader", 1000, 800, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_FILL_DOCUMENT, &A.win, &A.ren)) {
+    int w = 1000, h = 800;
+    SDL_WindowFlags how = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#ifdef __EMSCRIPTEN__
+    how |= SDL_WINDOW_FILL_DOCUMENT;                /* new in SDL 3.4; Debian 13 has 3.2 */
+#else
+    SDL_Rect r;                                    /* leave room for the title bar on small screens */
+    if (SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &r)) { w = SDL_clamp(r.w - 20, 320, w); h = SDL_clamp(r.h - 50, 240, h); }
+#endif
+    if (!SDL_CreateWindowAndRenderer("PDF Reader", w, h, how, &A.win, &A.ren)) {
         SDL_Log("SDL: %s", SDL_GetError()); return SDL_APP_FAILURE;
     }
     SDL_SetRenderVSync(A.ren, 1);

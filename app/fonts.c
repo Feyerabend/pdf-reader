@@ -37,7 +37,8 @@ static const char *const dirs[] = {
     "C:/Windows/Fonts",
 #else
     "/usr/share/fonts/truetype/liberation", "/usr/share/fonts/truetype/liberation2", "/usr/share/fonts/liberation",
-    "/usr/share/fonts/liberation-sans", "/usr/share/fonts/liberation-serif", "/usr/share/fonts/liberation-mono", "/usr/share/fonts/TTF",
+    "/usr/share/fonts/liberation-sans", "/usr/share/fonts/liberation-serif", "/usr/share/fonts/liberation-mono",
+    "/usr/share/fonts/liberation-sans-fonts", "/usr/share/fonts/liberation-serif-fonts", "/usr/share/fonts/liberation-mono-fonts", "/usr/share/fonts/TTF",
     "/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu", "/usr/share/fonts/truetype/msttcorefonts", "/usr/local/share/fonts",
 #endif
     NULL };

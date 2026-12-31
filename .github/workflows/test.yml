@@ -31,7 +31,7 @@ jobs:
       - run: cmake -B build-test -DSANITIZE=ON && cmake --build build-test --target shell_test
       - name: Drive the reader without a window
         run: |
-          mkdir out; find / -name 'Liberation*Regular*' -not -path '/proc/*' 2>/dev/null || true
+          mkdir out
           python3 tests/make_features.py features.pdf
           ./build/pdfpng features.pdf -r 60 -o out/page
           SDL_VIDEO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 ./build-test/shell_test features.pdf out/shell stroke
@@ -94,7 +94,7 @@ jobs:
         run: |
           python tests/make_features.py features.pdf; mkdir out
           gh release download "$(gh release list --limit 1 --json tagName --jq '.[0].tagName')" --pattern PDF-Reader-Windows.zip
-          unzip PDF-Reader-Windows.zip
+          powershell -Command "Expand-Archive PDF-Reader-Windows.zip ."
       - shell: pwsh
         run: tests/windows_window.ps1 "PDF-Reader-Windows/PDF Reader.exe" features.pdf out
       - uses: actions/upload-artifact@v7
