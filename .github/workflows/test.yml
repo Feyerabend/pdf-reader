@@ -1,0 +1,118 @@
+# Builds as the README says and tests the result on Linux, Windows and macOS.
+# Pictures and printed files are kept with each run, under Artifacts.
+name: Test
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:13
+            install: apt-get update && apt-get install -y build-essential cmake libsdl3-dev python3 fonts-liberation
+          - image: fedora:latest
+            install: dnf install -y gcc cmake SDL3-devel libasan libubsan python3 liberation-fonts
+          - image: archlinux:latest
+            install: pacman -Syu --noconfirm base-devel cmake sdl3 python ttf-liberation
+    steps:
+      - uses: actions/checkout@v7
+      - run: ${{ matrix.install }}
+      - run: cmake -B build && cmake --build build
+      - run: cmake -B build-test -DSANITIZE=ON && cmake --build build-test --target shell_test
+      - name: Drive the reader without a window
+        run: |
+          mkdir out; find / -name 'Liberation*Regular*' -not -path '/proc/*' 2>/dev/null || true
+          python3 tests/make_features.py features.pdf
+          ./build/pdfpng features.pdf -r 60 -o out/page
+          SDL_VIDEO_DRIVER=dummy ASAN_OPTIONS=detect_leaks=0 ./build-test/shell_test features.pdf out/shell stroke
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "linux-${{ strategy.job-index }}", path: out }
+
+  linux-window:
+    name: Linux window and printing
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libsdl3-dev fonts-liberation xvfb openbox xdotool imagemagick cups printer-driver-cups-pdf
+      - run: cmake -B build && cmake --build build
+      - run: python3 tests/make_features.py features.pdf && mkdir out && xvfb-run -s '-screen 0 1280x900x24' tests/linux_window.sh ./build/reader features.pdf out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: linux-window, path: out }
+
+  windows:
+    name: Windows (built with MSYS2)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: python tests/make_features.py features.pdf && mkdir out
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-sdl3
+      - shell: msys2 {0}
+        run: cmake -B build -G Ninja && cmake --build build && cmake --build build --target shell_test
+      - name: Drive the reader without a window
+        shell: msys2 {0}
+        run: |
+          ./build/pdfpng features.pdf -r 60 -o out/page
+          SDL_VIDEO_DRIVER=dummy ./build/shell_test features.pdf out/shell stroke
+          cp /ucrt64/bin/SDL3.dll build/
+      - name: Open the window and print
+        shell: pwsh
+        run: tests/windows_window.ps1 build/reader.exe features.pdf out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: windows, path: out }
+
+  windows-release:
+    name: Published zip on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    steps:
+      - uses: actions/checkout@v7
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          python tests/make_features.py features.pdf; mkdir out
+          gh release download "$(gh release list --limit 1 --json tagName --jq '.[0].tagName')" --pattern PDF-Reader-Windows.zip
+          unzip PDF-Reader-Windows.zip
+      - shell: pwsh
+        run: tests/windows_window.ps1 "PDF-Reader-Windows/PDF Reader.exe" features.pdf out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "${{ matrix.os }}-release", path: out }
+
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install cmake sdl3
+      - run: cmake -B build && cmake --build build
+      - run: cmake -B build-test -DSANITIZE=ON && cmake --build build-test --target shell_test
+      - run: |
+          mkdir out; python3 tests/make_features.py features.pdf
+          SDL_VIDEO_DRIVER=dummy ./build-test/shell_test features.pdf out/shell stroke
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: macos, path: out }
