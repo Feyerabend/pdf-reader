@@ -1,0 +1,4 @@
+build*/
+fonts/
+.claude/
+.DS_Store

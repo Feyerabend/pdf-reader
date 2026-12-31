@@ -1,0 +1,6 @@
+#!/bin/sh
+# Stands in for CUPS in shell_test, so that nothing is ever printed.
+case "$1" in
+-e) printf 'Office\nHome_Laser\n';;
+-d) echo 'system default destination: Home_Laser';;
+esac

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>PDF Reader</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #54575d; }
+  canvas { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none; }
+  #note { position: fixed; inset: 0; display: grid; place-items: center; color: #e8e8ea; font: 15px system-ui, sans-serif; pointer-events: none; }
+
+  #print { display: none; }
+  @media print {
+    html.printing, .printing body { height: auto !important; margin: 0 !important; overflow: visible !important; background: none !important; }
+    .printing body > :not(#print) { display: none !important; }
+    .printing #print { display: block; }
+    #print div { overflow: hidden; break-after: page; }
+    #print div:last-child { break-after: auto; }
+    #print img { display: block; }
+    @supports not (page: a) {          /* the browser picks the paper, so fit the page to it */
+      #print div { width: auto !important; height: auto !important; }
+      #print img { max-width: 100vw; max-height: 99vh; object-fit: contain; }
+    }
+  }
+</style>
+<style id="papers"></style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="PDF document"></canvas>
+<div id="note">Loading…</div>
+<input id="file" type="file" accept=".pdf,application/pdf" hidden>
+<script>
+  const note = document.getElementById('note'), input = document.getElementById('file');
+  // The file stays in the page: nothing is sent anywhere.
+  function openBytes(bytes, name) {
+    const p = Module._malloc(bytes.length || 1), s = Module.stringToNewUTF8(name);
+    Module.HEAPU8.set(bytes, p);
+    Module._web_open(p, bytes.length, s);
+    Module._free(p); Module._free(s);
+  }
+  input.onchange = async () => {
+    const f = input.files[0];
+    input.value = '';
+    if (f) openBytes(new Uint8Array(await f.arrayBuffer()), f.name);
+  };
+  // Printing: the C side draws the sheets, and they are kept as PNG files until
+  // the next click or key press after the dialog. (Some browsers read them late.)
+  const papers = document.getElementById('papers'), root = document.documentElement;
+  let sheets = null, waiting = 0, job = 0;
+  function printClear() {
+    job++; waiting = 0;
+    if (!sheets) return;
+    for (const i of sheets.querySelectorAll('img')) URL.revokeObjectURL(i.src);
+    sheets.remove(); sheets = null;
+    papers.textContent = '';
+    root.classList.remove('printing');
+  }
+  function printAdd(px, w, h, pw, ph) {
+    const c = document.createElement('canvas'), mine = job, to = sheets;
+    c.width = w; c.height = h;
+    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(Module.HEAPU8.slice(px, px + w * h * 4).buffer), w, h), 0, 0);
+    const box = document.createElement('div'), img = new Image(), name = `p${Math.round(pw * 10)}x${Math.round(ph * 10)}`;
+    // Named papers let pages of different sizes share one job.
+    if (!papers.textContent.includes(name + ' ')) papers.textContent += `@page ${name} { size: ${pw}pt ${ph}pt; margin: 0 }\n`;
+    box.style.cssText = `page: ${name}; width: ${pw}pt; height: ${ph - 0.5}pt`;    // a hair less, or rounding adds blank sheets
+    img.style.cssText = `width: ${pw}pt; height: ${ph}pt`;
+    box.append(img); to.append(box);
+    waiting++;
+    c.toBlob(async b => {
+      c.width = c.height = 0;
+      if (mine !== job) return;
+      if (b) { img.src = URL.createObjectURL(b); await img.decode().catch(() => {}); }
+      if (mine === job) waiting--;
+    });
+  }
+  function printEnd() {
+    root.classList.add('printing');
+    addEventListener('afterprint', () => {
+      const done = () => { removeEventListener('pointerdown', done, true); removeEventListener('keydown', done, true); if (mine === job) printClear(); };
+      addEventListener('pointerdown', done, true); addEventListener('keydown', done, true);
+    }, { once: true });
+    const mine = job;
+    setTimeout(() => print());                     // outside the reader's own loop
+  }
+  addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === 'p') e.preventDefault();
+    if (k === 'o' && running) { e.preventDefault(); if (!e.repeat) input.click(); }
+    if (k === 'c' && running) Module._web_copy();
+  }, true);
+  // Open must be handled during the click itself, or the browser refuses to show its dialog.
+  const canvas = document.getElementById('canvas');
+  const opens = e => {
+    const r = canvas.getBoundingClientRect();
+    return running && !!Module._web_opens((e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height);
+  };
+  let pressed = false;                             // the press must start on Open too
+  canvas.addEventListener('pointerdown', e => { pressed = e.isPrimary && e.button === 0 && opens(e); }, true);
+  canvas.addEventListener('click', e => { if (pressed && opens(e)) input.click(); pressed = false; });
+  canvas.addEventListener('touchend', e => {       // SDL may keep the click from coming after a touch
+    if (!pressed || e.touches.length || !opens(e.changedTouches[0])) return;
+    pressed = false; e.preventDefault(); input.click();
+  });
+  let started, running = false;
+  const ready = new Promise(r => started = r);     // the C side calls Module.ready()
+  var Module = {
+    canvas: document.getElementById('canvas'),
+    // Browsers allow this on https, on localhost and in a file from the disk.
+    copyText: t => navigator.clipboard?.writeText(t).catch(e => console.error('Cannot copy', e)),
+    printBegin: () => { printClear(); sheets = document.createElement('div'); sheets.id = 'print'; document.body.append(sheets); },
+    printWaiting: () => waiting,
+    printAdd, printEnd, printCancel: printClear,
+    setStatus: () => {},
+    ready: () => { note.style.display = 'none'; running = true; started(); },
+    onAbort: () => { running = false; note.textContent = 'The reader stopped. Reload the page to try again.'; note.style.display = ''; },
+  };
+  // index.html?file=doc.pdf opens a file from the same site.
+  addEventListener('load', () => {
+    const f = new URLSearchParams(location.search).get('file');
+    if (!f) return;
+    const u = new URL(f, location.href);
+    if (u.origin !== location.origin) return;
+    const got = fetch(u).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status)));
+    Promise.all([got, ready]).then(([b]) => openBytes(new Uint8Array(b), decodeURIComponent(u.pathname.split('/').pop())))
+      .catch(e => console.error('Cannot open ' + u.pathname, e));
+  });
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>

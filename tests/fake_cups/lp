@@ -1,0 +1,6 @@
+#!/bin/sh
+# Keeps what the reader sends: arguments in $FAKE_LP.args, the file in $FAKE_LP.pdf.
+if [ "$2" = Office ]; then echo 'lp: Error - the printer is on fire.' >&2; exit 1; fi
+for a in "$@"; do echo "$a"; done > "$FAKE_LP.args"
+cat > "$FAKE_LP.pdf"
+echo 'request id is Home_Laser-1 (1 file(s))'
