@@ -1,8 +1,10 @@
 # PDF Reader
 
+[![Test](https://github.com/Feyerabend/pdf-reader/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Feyerabend/pdf-reader/actions/workflows/test.yml)
+
 A small PDF reader in C11 for macOS, Windows, Linux and web browsers. The PDF code in `core/` is written from scratch and needs only the C standard library. [SDL3](https://libsdl.org) provides the window and input.
 
-The [releases](https://github.com/Feyerabend/pdf-reader/releases) have a zip for Windows and a single file for web browsers. For macOS and Linux, build it yourself as below. macOS and the web version are tested. **Windows compiles but has never been run, and Linux has not been tried**, so please report any errors.
+The [releases](https://github.com/Feyerabend/pdf-reader/releases) have a zip for Windows and a single file for web browsers. For macOS and Linux, build it yourself as below. Every change is built and tested on macOS, Windows, Debian, Fedora, Arch and Ubuntu by GitHub. No paper printer or phone has been tried, so please report any errors.
 
 ## Build
 
@@ -18,11 +20,11 @@ cmake -B build && cmake --build build
 
 ### Linux
 
-Install a C compiler, CMake and SDL3:
+Install a C compiler, CMake, SDL3 and the Liberation fonts, which the toolbar uses:
 
-- Debian 13 or later, Ubuntu 25.04 or later: `sudo apt install build-essential cmake libsdl3-dev`
-- Fedora: `sudo dnf install gcc cmake SDL3-devel`
-- Arch: `sudo pacman -S base-devel cmake sdl3`
+- Debian 13 or later, Ubuntu 25.04 or later: `sudo apt install build-essential cmake libsdl3-dev fonts-liberation`
+- Fedora: `sudo dnf install gcc cmake SDL3-devel liberation-fonts`
+- Arch: `sudo pacman -S base-devel cmake sdl3 ttf-liberation`
 
 ```bash
 cmake -B build && cmake --build build
